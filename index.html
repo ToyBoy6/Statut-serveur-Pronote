@@ -127,6 +127,9 @@ a, .action {
     text-decoration: none;
     font-weight: bold;
     margin: 5px 5px 5px 0;
+    background: transparent;
+    cursor: pointer;
+    font-size: 14px;
 }
 
 .action:hover { opacity: .75; }
@@ -169,6 +172,7 @@ footer {
         <p>Retrouvez ici les informations du serveur Pronote.</p>
     </section>
 
+    <!-- ÉTAT DU SERVEUR -->
     <section class="article">
         <h2>État du serveur</h2>
         <p id="loading">Chargement des informations...</p>
@@ -189,26 +193,40 @@ footer {
         </div>
     </section>
 
+    <!-- ACCÈS PRONOTE -->
     <section class="article">
         <h2>Accès à Pronote</h2>
         <p>Accès réservé aux personnes connectées.</p>
+
         <a class="action"
-           href="https://uncouth-peroxide-sublet.ngrok-free.dev/pronote"
-           target="_blank" rel="noopener noreferrer">
+           id="pronoteLink"
+           href="https://motto-striving-september.ngrok-free.dev"
+           target="_blank"
+           rel="noopener noreferrer">
             Ouvrir Pronote
         </a>
     </section>
 
+    <!-- INFORMATIONS DU SITE -->
+    <section class="article" id="informationSection" hidden>
+        <h2>Informations</h2>
+        <div id="siteInformation" class="content"></div>
+    </section>
+
+    <!-- ADMINISTRATION -->
     <section class="article" id="adminSection" hidden>
         <h2>Administration</h2>
         <p>Vous êtes connecté avec un compte administrateur.</p>
         <a href="admin.html" class="action">Ouvrir l'administration</a>
     </section>
 
+    <!-- COMPTE -->
     <section class="article">
         <h2>Mon compte</h2>
         <p id="accountEmail"></p>
-        <button class="action" id="logoutButton">Se déconnecter</button>
+        <button class="action" id="logoutButton">
+            Se déconnecter
+        </button>
     </section>
 
 </main>
@@ -233,11 +251,54 @@ import {
     signOut
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 
-// UID des administrateurs autorisés
+// =====================================
+// CONFIGURATION
+// =====================================
+
 const admins = [
     "5rygDlObHBXD1Vzw24M737bXVl82",
     "3ANuh9ErKTawLo8GCJiNghDjOgI3"
 ];
+
+const LIEN_PRONOTE_DEFAUT =
+    "https://motto-striving-september.ngrok-free.dev";
+
+// =====================================
+// ÉLÉMENTS HTML
+// =====================================
+
+const loading = document.getElementById("loading");
+const serverInfo = document.getElementById("serverInfo");
+
+const statusElement = document.getElementById("serverStatus");
+const lastUpdate = document.getElementById("lastUpdate");
+const updateSubject = document.getElementById("updateSubject");
+
+const pronoteLink = document.getElementById("pronoteLink");
+
+const informationSection =
+    document.getElementById("informationSection");
+
+const siteInformation =
+    document.getElementById("siteInformation");
+
+const adminSection =
+    document.getElementById("adminSection");
+
+const accountEmail =
+    document.getElementById("accountEmail");
+
+// =====================================
+// LIBELLÉS DES STATUTS
+// =====================================
+
+const statusLabels = {
+    accessible: "Accessible",
+    ferme: "Fermé",
+    maintenance: "En maintenance",
+    allumage: "En cours d'allumage",
+    fermeture: "En cours de fermeture"
+};
 
 // =====================================
 // AUTHENTIFICATION
@@ -252,50 +313,41 @@ onAuthStateChanged(auth, (user) => {
         return;
     }
 
-    document.getElementById("accountEmail").textContent =
+    accountEmail.textContent =
         user.email || "Compte connecté";
 
-    // Affichage du bouton administration
+    // Afficher l'administration uniquement aux admins
     if (admins.includes(user.uid)) {
-        document.getElementById("adminSection").hidden = false;
+        adminSection.hidden = false;
+    } else {
+        adminSection.hidden = true;
     }
 
 });
 
 // =====================================
-// LECTURE DES DONNÉES FIREBASE
+// LECTURE FIREBASE
 // =====================================
-
-const loading = document.getElementById("loading");
-const serverInfo = document.getElementById("serverInfo");
-
-const statusElement = document.getElementById("serverStatus");
-const lastUpdate = document.getElementById("lastUpdate");
-const updateSubject = document.getElementById("updateSubject");
-
-const statusLabels = {
-    accessible: "Accessible",
-    ferme: "Fermé",
-    maintenance: "En maintenance",
-    allumage: "En cours d'allumage",
-    fermeture: "En cours de fermeture"
-};
 
 onAuthStateChanged(auth, (user) => {
 
     if (!user) return;
 
-    const serverRef = ref(db);
-
-    onValue(serverRef, (snapshot) => {
+    onValue(ref(db), (snapshot) => {
 
         const data = snapshot.val();
 
         if (!data) {
-            loading.textContent = "Aucune information disponible.";
+            loading.textContent =
+                "Aucune information disponible.";
+
             serverInfo.hidden = true;
             return;
         }
+
+        // -----------------------------
+        // STATUT DU SERVEUR
+        // -----------------------------
 
         let status = data.statut;
 
@@ -306,8 +358,8 @@ onAuthStateChanged(auth, (user) => {
         statusElement.textContent =
             statusLabels[status] || "Statut inconnu";
 
-        statusElement.className = "status " +
-            (statusLabels[status] ? status : "");
+        statusElement.className =
+            "status " + (statusLabels[status] ? status : "");
 
         lastUpdate.textContent =
             data["dernièreMaj"] || "Non renseignée";
@@ -315,12 +367,59 @@ onAuthStateChanged(auth, (user) => {
         updateSubject.textContent =
             data.sujetMaj || "Aucune information.";
 
+        // -----------------------------
+        // LIEN PRONOTE DYNAMIQUE
+        // -----------------------------
+
+        const lien =
+            data.lienPronote || LIEN_PRONOTE_DEFAUT;
+
+        try {
+
+            const url = new URL(lien);
+
+            if (
+                url.protocol === "https:" ||
+                url.protocol === "http:"
+            ) {
+                pronoteLink.href = url.href;
+                pronoteLink.hidden = false;
+            } else {
+                throw new Error("Protocole non autorisé.");
+            }
+
+        } catch (error) {
+
+            console.error(
+                "Lien PRONOTE invalide :",
+                error
+            );
+
+            pronoteLink.href = LIEN_PRONOTE_DEFAUT;
+        }
+
+        // -----------------------------
+        // INFORMATIONS DU SITE
+        // -----------------------------
+
+        const information =
+            data.informationSite || "";
+
+        siteInformation.textContent = information;
+
+        informationSection.hidden = !information.trim();
+
+        // -----------------------------
+        // AFFICHAGE
+        // -----------------------------
+
         loading.hidden = true;
         serverInfo.hidden = false;
 
     }, (error) => {
 
         console.error(error);
+
         loading.textContent =
             "Impossible de récupérer les informations.";
 
@@ -336,11 +435,17 @@ document.getElementById("logoutButton")
 .addEventListener("click", async () => {
 
     try {
+
         await signOut(auth);
+
         window.location.replace("login.html");
+
     } catch (error) {
+
         console.error(error);
+
         alert("Erreur lors de la déconnexion.");
+
     }
 
 });
@@ -349,7 +454,8 @@ document.getElementById("logoutButton")
 // GESTION DES THÈMES
 // =====================================
 
-const themeSelect = document.getElementById("themeSelect");
+const themeSelect =
+    document.getElementById("themeSelect");
 
 function appliquerTheme(theme) {
 
@@ -385,6 +491,7 @@ preferenceSysteme.addEventListener("change", () => {
 
 });
 
+// Thème initial
 appliquerTheme("dark");
 
 </script>

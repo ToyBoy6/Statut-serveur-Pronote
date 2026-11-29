@@ -17,9 +17,7 @@
     --accent: #7195ff;
 }
 
-* {
-    box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
     margin: 0;
@@ -34,15 +32,8 @@ main {
     margin: 35px auto;
 }
 
-h1 {
-    font-size: 26px;
-    margin-bottom: 8px;
-}
-
-.subtitle {
-    color: var(--muted);
-    margin-bottom: 25px;
-}
+h1 { font-size: 26px; margin-bottom: 8px; }
+.subtitle { color: var(--muted); margin-bottom: 25px; }
 
 .panel {
     background: var(--panel);
@@ -52,10 +43,7 @@ h1 {
     margin-bottom: 18px;
 }
 
-h2 {
-    font-size: 18px;
-    margin-top: 0;
-}
+h2 { font-size: 18px; margin-top: 0; }
 
 label {
     display: block;
@@ -90,9 +78,7 @@ button {
     cursor: pointer;
 }
 
-button:hover {
-    filter: brightness(1.1);
-}
+button:hover { filter: brightness(1.1); }
 
 .secondary {
     background: var(--input);
@@ -118,8 +104,9 @@ footer {
 <main>
 
     <h1>Administration</h1>
-    <p class="subtitle">Gestion du statut du serveur Pronote</p>
+    <p class="subtitle">Gestion du serveur PRONOTE</p>
 
+    <!-- STATUT SERVEUR -->
     <section class="panel">
         <h2>État du serveur</h2>
 
@@ -144,6 +131,7 @@ footer {
         </form>
     </section>
 
+    <!-- INFORMATIONS SITE -->
     <section class="panel">
         <h2>Informations du site</h2>
         <p class="subtitle">
@@ -161,15 +149,36 @@ footer {
         </form>
     </section>
 
+    <!-- LIEN PRONOTE -->
+    <section class="panel">
+        <h2>Lien PRONOTE</h2>
+        <p class="subtitle">
+            Modifier l'adresse de connexion à PRONOTE.
+        </p>
+
+        <form id="pronoteForm">
+            <label for="lienPronote">Adresse du serveur PRONOTE</label>
+            <input
+                type="url"
+                id="lienPronote"
+                placeholder="https://pronote.exemple.fr"
+                required
+            >
+
+            <button type="submit">Enregistrer le lien</button>
+        </form>
+    </section>
+
+    <!-- SESSION -->
     <section class="panel">
         <h2>Session</h2>
         <p id="userEmail"></p>
         <button class="secondary" id="logoutBtn">Déconnexion</button>
     </section>
 
-    <p id="message"></p>
+    <p id="message" role="status" aria-live="polite"></p>
 
-    <footer>Administration du statut serveur Pronote</footer>
+    <footer>Administration du statut serveur PRONOTE</footer>
 
 </main>
 
@@ -200,9 +209,8 @@ const statut = document.getElementById("statut");
 const sujetMaj = document.getElementById("sujetMaj");
 const dateMaj = document.getElementById("dateMaj");
 const informationSite = document.getElementById("informationSite");
+const lienPronote = document.getElementById("lienPronote");
 const message = document.getElementById("message");
-
-let donneesChargees = false;
 
 await persistenceReady;
 
@@ -227,11 +235,11 @@ onAuthStateChanged(auth, user => {
         sujetMaj.value = data.sujetMaj || "";
         dateMaj.value = data["dernièreMaj"] || "";
         informationSite.value = data.informationSite || "";
-
-        donneesChargees = true;
+        lienPronote.value = data.lienPronote || "";
     });
 });
 
+// ENREGISTRER LE STATUT
 document.getElementById("statusForm").addEventListener("submit", async event => {
     event.preventDefault();
 
@@ -252,6 +260,7 @@ document.getElementById("statusForm").addEventListener("submit", async event => 
     }
 });
 
+// ENREGISTRER LES INFORMATIONS
 document.getElementById("infoForm").addEventListener("submit", async event => {
     event.preventDefault();
 
@@ -268,6 +277,33 @@ document.getElementById("infoForm").addEventListener("submit", async event => {
     }
 });
 
+// MODIFIER LE LIEN PRONOTE
+document.getElementById("pronoteForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    if (!auth.currentUser || !admins.includes(auth.currentUser.uid)) return;
+
+    const url = lienPronote.value.trim();
+
+    try {
+        const adresse = new URL(url);
+
+        if (!["http:", "https:"].includes(adresse.protocol)) {
+            throw new Error("Protocole non autorisé.");
+        }
+
+        await update(ref(db), {
+            lienPronote: url
+        });
+
+        message.textContent = "Lien PRONOTE enregistré avec succès.";
+
+    } catch (error) {
+        message.textContent = "Adresse invalide ou erreur : " + error.message;
+    }
+});
+
+// DÉCONNEXION
 document.getElementById("logoutBtn").addEventListener("click", async () => {
     await signOut(auth);
     location.href = "login.html";

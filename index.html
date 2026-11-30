@@ -213,6 +213,12 @@ footer {
         <div id="siteInformation" class="content"></div>
     </section>
 
+    <!-- HORAIRES -->
+    <section class="article" id="horairesSection" hidden>
+        <h2>Horaires</h2>
+        <div id="horairesAffichage" class="content"></div>
+    </section>
+
     <!-- ADMINISTRATION -->
     <section class="article" id="adminSection" hidden>
         <h2>Administration</h2>
@@ -281,6 +287,12 @@ const informationSection =
 
 const siteInformation =
     document.getElementById("siteInformation");
+
+const horairesSection =
+    document.getElementById("horairesSection");
+
+const horairesAffichage =
+    document.getElementById("horairesAffichage");
 
 const adminSection =
     document.getElementById("adminSection");
@@ -408,6 +420,17 @@ onAuthStateChanged(auth, (user) => {
         siteInformation.textContent = information;
 
         informationSection.hidden = !information.trim();
+
+        // -----------------------------
+        // HORAIRES
+        // -----------------------------
+
+        const horaires =
+            data.horaires || "";
+
+        horairesAffichage.textContent = horaires;
+
+        horairesSection.hidden = !horaires.trim();
 
         // -----------------------------
         // AFFICHAGE

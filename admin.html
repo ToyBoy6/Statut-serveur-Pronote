@@ -149,6 +149,24 @@ footer {
         </form>
     </section>
 
+    <!-- HORAIRES -->
+    <section class="panel">
+        <h2>Horaires</h2>
+        <p class="subtitle">
+            Ces horaires seront affichés sur la page d'accueil du site.
+        </p>
+
+        <form id="horairesForm">
+            <label for="horaires">Horaires à afficher</label>
+            <textarea
+                id="horaires"
+                placeholder="Exemple :&#10;Lundi : 8h00 – 18h00&#10;Mardi : 8h00 – 18h00"
+            ></textarea>
+
+            <button type="submit">Enregistrer les horaires</button>
+        </form>
+    </section>
+
     <!-- LIEN PRONOTE -->
     <section class="panel">
         <h2>Lien PRONOTE</h2>
@@ -209,6 +227,7 @@ const statut = document.getElementById("statut");
 const sujetMaj = document.getElementById("sujetMaj");
 const dateMaj = document.getElementById("dateMaj");
 const informationSite = document.getElementById("informationSite");
+const horaires = document.getElementById("horaires");
 const lienPronote = document.getElementById("lienPronote");
 const message = document.getElementById("message");
 
@@ -235,6 +254,7 @@ onAuthStateChanged(auth, user => {
         sujetMaj.value = data.sujetMaj || "";
         dateMaj.value = data["dernièreMaj"] || "";
         informationSite.value = data.informationSite || "";
+        horaires.value = data.horaires || "";
         lienPronote.value = data.lienPronote || "";
     });
 });
@@ -272,6 +292,23 @@ document.getElementById("infoForm").addEventListener("submit", async event => {
         });
 
         message.textContent = "Information du site enregistrée.";
+    } catch (error) {
+        message.textContent = "Erreur lors de l'enregistrement : " + error.message;
+    }
+});
+
+// ENREGISTRER LES HORAIRES
+document.getElementById("horairesForm").addEventListener("submit", async event => {
+    event.preventDefault();
+
+    if (!auth.currentUser || !admins.includes(auth.currentUser.uid)) return;
+
+    try {
+        await update(ref(db), {
+            horaires: horaires.value.trim()
+        });
+
+        message.textContent = "Horaires enregistrés.";
     } catch (error) {
         message.textContent = "Erreur lors de l'enregistrement : " + error.message;
     }

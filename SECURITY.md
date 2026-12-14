@@ -16,3 +16,5 @@ Use this section to tell people how to report a vulnerability.
 Tell them where to go, how often they can expect to get an update on a
 reported vulnerability, what to expect if the vulnerability is accepted or
 declined, etc.
+
+Pour signaler une vulnérabilité, merci d'envoyer un message à "ToyBoy6" Dans mon dépot "Messagerie en ligne (100% gratuit).

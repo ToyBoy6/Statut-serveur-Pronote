@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Administration - Statut serveur</title>
+<link rel="icon" type="image/png" href="favicon.png">
 
 <style>
 :root {
@@ -83,6 +84,67 @@ button:hover { filter: brightness(1.1); }
 .secondary {
     background: var(--input);
     border: 1px solid var(--border);
+}
+
+.url-form-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    gap: 12px;
+}
+
+.url-list {
+    display: grid;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+.url-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--input);
+}
+
+.url-main {
+    min-width: 0;
+}
+
+.url-name {
+    display: block;
+    font-weight: bold;
+}
+
+.url-address {
+    display: block;
+    color: var(--muted);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.remove-url {
+    flex: 0 0 auto;
+    margin-top: 0;
+    background: #b94b55;
+}
+
+.empty-list {
+    color: var(--muted);
+    margin-bottom: 0;
+}
+
+@media (max-width: 600px) {
+    .url-form-grid {
+        grid-template-columns: 1fr;
+        gap: 0;
+    }
+
+    .url-item {
+        align-items: flex-start;
+    }
 }
 
 #message {
@@ -168,24 +230,40 @@ footer {
         </form>
     </section>
 
-    <!-- LIEN PRONOTE -->
+    <!-- LIENS PRONOTE -->
     <section class="panel">
-        <h2>Lien PRONOTE</h2>
+        <h2>Liens PRONOTE</h2>
         <p class="subtitle">
-            Modifier l'adresse de connexion à PRONOTE.
+            Ajoutez les adresses accessibles depuis la page d'accueil.
         </p>
 
         <form id="pronoteForm">
-            <label for="lienPronote">Adresse du serveur PRONOTE</label>
-            <input
-                type="url"
-                id="lienPronote"
-                placeholder="https://pronote.exemple.fr"
-                required
-            >
+            <div class="url-form-grid">
+                <div>
+                    <label for="nomPronote">Nom du lien</label>
+                    <input
+                        type="text"
+                        id="nomPronote"
+                        placeholder="Exemple : Pronote principal"
+                        maxlength="80"
+                        required
+                    >
+                </div>
+                <div>
+                    <label for="lienPronote">Adresse du serveur PRONOTE</label>
+                    <input
+                        type="url"
+                        id="lienPronote"
+                        placeholder="https://pronote.exemple.fr"
+                        required
+                    >
+                </div>
+            </div>
 
-            <button type="submit">Enregistrer le lien</button>
+            <button type="submit">Ajouter le lien</button>
         </form>
+
+        <div id="pronoteLinks" class="url-list"></div>
     </section>
 
     <!-- SESSION -->
@@ -230,7 +308,73 @@ const dateMaj = document.getElementById("dateMaj");
 const informationSite = document.getElementById("informationSite");
 const horaires = document.getElementById("horaires");
 const lienPronote = document.getElementById("lienPronote");
+const nomPronote = document.getElementById("nomPronote");
+const pronoteLinks = document.getElementById("pronoteLinks");
 const message = document.getElementById("message");
+let liensPronote = [];
+
+function verifierUrl(value) {
+    const adresse = new URL(value);
+
+    if (!["http:", "https:"].includes(adresse.protocol)) {
+        throw new Error("Protocole non autorisé.");
+    }
+
+    return adresse.href;
+}
+
+function afficherLiens() {
+    pronoteLinks.replaceChildren();
+
+    if (liensPronote.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "empty-list";
+        empty.textContent = "Aucun lien enregistré.";
+        pronoteLinks.appendChild(empty);
+        return;
+    }
+
+    liensPronote.forEach((lien, index) => {
+        const item = document.createElement("div");
+        item.className = "url-item";
+
+        const main = document.createElement("div");
+        main.className = "url-main";
+
+        const name = document.createElement("span");
+        name.className = "url-name";
+        name.textContent = lien.nom;
+
+        const address = document.createElement("span");
+        address.className = "url-address";
+        address.textContent = lien.url;
+
+        main.append(name, address);
+
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "remove-url";
+        remove.textContent = "Supprimer";
+        remove.addEventListener("click", async () => {
+            if (!auth.currentUser || !admins.includes(auth.currentUser.uid)) return;
+
+            liensPronote = liensPronote.filter((_, lienIndex) => lienIndex !== index);
+
+            try {
+                await update(ref(db), {
+                    liensPronote,
+                    lienPronote: liensPronote[0]?.url || null
+                });
+                message.textContent = "Lien supprimé.";
+            } catch (error) {
+                message.textContent = "Erreur lors de la suppression : " + error.message;
+            }
+        });
+
+        item.append(main, remove);
+        pronoteLinks.appendChild(item);
+    });
+}
 
 await persistenceReady;
 
@@ -256,7 +400,22 @@ onAuthStateChanged(auth, user => {
         dateMaj.value = data["dernièreMaj"] || "";
         informationSite.value = data.informationSite || "";
         horaires.value = data.horaires || "";
-        lienPronote.value = data.lienPronote || "";
+
+        if (Array.isArray(data.liensPronote)) {
+            liensPronote = data.liensPronote.filter(lien =>
+                lien && typeof lien.nom === "string" &&
+                typeof lien.url === "string"
+            );
+        } else if (data.lienPronote) {
+            liensPronote = [{
+                nom: "Pronote",
+                url: data.lienPronote
+            }];
+        } else {
+            liensPronote = [];
+        }
+
+        afficherLiens();
     });
 });
 
@@ -315,26 +474,27 @@ document.getElementById("horairesForm").addEventListener("submit", async event =
     }
 });
 
-// MODIFIER LE LIEN PRONOTE
+// AJOUTER UN LIEN PRONOTE
 document.getElementById("pronoteForm").addEventListener("submit", async event => {
     event.preventDefault();
 
     if (!auth.currentUser || !admins.includes(auth.currentUser.uid)) return;
 
-    const url = lienPronote.value.trim();
-
     try {
-        const adresse = new URL(url);
+        const nom = nomPronote.value.trim();
+        if (!nom) throw new Error("Le nom du lien est requis.");
 
-        if (!["http:", "https:"].includes(adresse.protocol)) {
-            throw new Error("Protocole non autorisé.");
-        }
+        const url = verifierUrl(lienPronote.value.trim());
+        liensPronote = [...liensPronote, { nom, url }];
 
         await update(ref(db), {
-            lienPronote: url
+            liensPronote,
+            lienPronote: liensPronote[0].url
         });
 
-        message.textContent = "Lien PRONOTE enregistré avec succès.";
+        nomPronote.value = "";
+        lienPronote.value = "";
+        message.textContent = "Lien PRONOTE ajouté avec succès.";
 
     } catch (error) {
         message.textContent = "Adresse invalide ou erreur : " + error.message;

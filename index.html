@@ -135,6 +135,12 @@ a, .action {
 
 .action:hover { opacity: .75; }
 
+.pronote-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
 footer {
     text-align: center;
     color: var(--muted);
@@ -201,13 +207,7 @@ footer {
         <h2>Accès à Pronote</h2>
         <p>Accès réservé aux personnes connectées.</p>
 
-        <a class="action"
-           id="pronoteLink"
-           href="https://motto-striving-september.ngrok-free.dev"
-           target="_blank"
-           rel="noopener noreferrer">
-            Ouvrir Pronote
-        </a>
+        <div id="pronoteLinks" class="pronote-links"></div>
     </section>
 
     <!-- INFORMATIONS DU SITE -->
@@ -283,7 +283,7 @@ const statusElement = document.getElementById("serverStatus");
 const lastUpdate = document.getElementById("lastUpdate");
 const updateSubject = document.getElementById("updateSubject");
 
-const pronoteLink = document.getElementById("pronoteLink");
+const pronoteLinks = document.getElementById("pronoteLinks");
 
 const informationSection =
     document.getElementById("informationSection");
@@ -383,34 +383,63 @@ onAuthStateChanged(auth, (user) => {
             data.sujetMaj || "Aucune information.";
 
         // -----------------------------
-        // LIEN PRONOTE DYNAMIQUE
+        // LIENS PRONOTE DYNAMIQUES
         // -----------------------------
 
-        const lien =
-            data.lienPronote || LIEN_PRONOTE_DEFAUT;
+        let liens = Array.isArray(data.liensPronote)
+            ? data.liensPronote.filter(lien =>
+                lien &&
+                typeof lien.nom === "string" &&
+                typeof lien.url === "string"
+            )
+            : [];
 
-        try {
+        if (liens.length === 0 && data.lienPronote) {
+            liens = [{
+                nom: "Ouvrir Pronote",
+                url: data.lienPronote
+            }];
+        }
 
-            const url = new URL(lien);
+        if (liens.length === 0) {
+            liens = [{
+                nom: "Ouvrir Pronote",
+                url: LIEN_PRONOTE_DEFAUT
+            }];
+        }
 
-            if (
-                url.protocol === "https:" ||
-                url.protocol === "http:"
-            ) {
-                pronoteLink.href = url.href;
-                pronoteLink.hidden = false;
-            } else {
-                throw new Error("Protocole non autorisé.");
+        pronoteLinks.replaceChildren();
+        let lienAffiche = false;
+
+        liens.forEach(lien => {
+            try {
+                const url = new URL(lien.url);
+
+                if (!["https:", "http:"].includes(url.protocol)) {
+                    throw new Error("Protocole non autorisé.");
+                }
+
+                const link = document.createElement("a");
+                link.className = "action";
+                link.href = url.href;
+                link.target = "_blank";
+                link.rel = "noopener noreferrer";
+                link.textContent = lien.nom.trim() || "Ouvrir Pronote";
+                pronoteLinks.appendChild(link);
+                lienAffiche = true;
+            } catch (error) {
+                console.error("Lien PRONOTE invalide :", error);
             }
+        });
 
-        } catch (error) {
-
-            console.error(
-                "Lien PRONOTE invalide :",
-                error
-            );
-
-            pronoteLink.href = LIEN_PRONOTE_DEFAUT;
+        if (!lienAffiche) {
+            const fallback = document.createElement("a");
+            fallback.className = "action";
+            fallback.href = LIEN_PRONOTE_DEFAUT;
+            fallback.target = "_blank";
+            fallback.rel = "noopener noreferrer";
+            fallback.textContent = "Ouvrir Pronote";
+            pronoteLinks.appendChild(fallback);
         }
 
         // -----------------------------
